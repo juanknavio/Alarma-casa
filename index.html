@@ -48,6 +48,7 @@ button:active{transform:scale(.97)}
 .log li:last-child{border:0}.log span:last-child{color:var(--muted);white-space:nowrap}
 .toast{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.85rem;opacity:0;pointer-events:none;transition:opacity .25s;max-width:92vw;text-align:center;z-index:9}
 .toast.show{opacity:1}
+.simple details.card:not(#dImport),.simple .code{display:none}
 .confirm{background:var(--danger)!important;color:#fff!important}
 </style>
 </head>
@@ -96,13 +97,20 @@ button:active{transform:scale(.97)}
   <p class="help">Con la URL puesta, las órdenes se envían sin abrir la app de SMS. Vacía, todo funciona como antes. No la compartas en público.</p>
 </details>
 
-<details class="card">
+<details class="card" id="dShare">
   <summary>Copiar la configuración a otro móvil</summary>
   <p class="help" style="margin:0 0 10px">Abre este mismo enlace en los otros móviles, y pega allí el código. Incluye teléfono, claves, la URL de MacroDroid y los 5 móviles: envíalo solo por un chat privado.</p>
   <button class="ghost full" id="shareLink" type="button" style="margin-top:0">Compartir el enlace</button>
-  <button class="ghost full" id="makeCode" type="button">Generar código</button>
+  <button class="ghost full" id="makeCode" type="button">Código completo (Papá y Mamá)</button>
+  <button class="ghost full" id="makeSimple" type="button">Código solo control (los demás)</button>
   <div class="field" style="margin-top:10px"><label for="codeBox">Código</label><textarea id="codeBox" spellcheck="false"></textarea></div>
   <button class="full" id="importCode" type="button">Importar el código pegado</button>
+</details>
+
+<details class="card" id="dImport" hidden>
+  <summary>Cambiar configuración</summary>
+  <div class="field"><label for="codeBox2">Pega un código</label><textarea id="codeBox2" spellcheck="false"></textarea></div>
+  <button class="full" id="importCode2" type="button">Importar</button>
 </details>
 
 <details class="card">
@@ -170,6 +178,10 @@ function labels(){
   $('lZone').textContent = aPin()+'60'+pad($('zNum').value,2,1,99)+$('zMode').value+'41#';
 }
 
+function applyMode(){
+  document.body.classList.toggle('simple', !!S.simple);
+  $('dImport').hidden = !S.simple;
+}
 function renderMe(){
   $('me').innerHTML = '';
   S.phones.forEach((p,i)=>{
@@ -295,13 +307,21 @@ function init(){
   };
   $('importCode').onclick=()=>{
     try{
-      const c=decode($('codeBox').value);
+      const c=decode($(S.simple?'codeBox2':'codeBox').value);
+      S.simple=!!c.simple;
       S.alarm=c.alarm||''; S.hook=c.hook||''; $('hook').value=S.hook; S.user=c.user||''; S.admin=c.admin||''; if(Array.isArray(c.phones)&&c.phones.length===5) S.phones=c.phones;
       save(); $('alarm').value=S.alarm; $('uPin').value=S.user; $('aPin').value=S.admin;
-      renderMe(); renderPhones(); labels(); toast('Configuración importada');
+      renderMe(); renderPhones(); labels(); applyMode(); toast('Configuración importada');
     }catch(e){ toast('El código no es válido. Pégalo completo.'); }
   };
-  renderMe(); renderPhones(); renderLog(); labels();
+  $('importCode2').onclick=()=>$('importCode').onclick();
+  $('makeSimple').onclick=async()=>{
+    const box=$('codeBox');
+    box.value=btoa(unescape(encodeURIComponent(JSON.stringify({simple:true,alarm:S.alarm,user:S.user,admin:'',hook:S.hook,phones:S.phones.map(p=>({t:p.t,n:''}))}))));
+    box.select();
+    try{ await navigator.clipboard.writeText(box.value); toast('Código de solo control copiado'); }catch(e){ toast('Selecciona y copia el código'); }
+  };
+  renderMe(); renderPhones(); renderLog(); labels(); applyMode();
 }
 init();
 </script>
